@@ -73,61 +73,72 @@ for (col in expected_cols) {
   }
 }
 
+# Building the master cluster/meteorite table
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-# Grouping into clusters (vertical compression but horizontal expansion..)
-
-meteorite_clusters <- meteorites_tagged %>%
+meteorite_master <- meteorites_tagged %>%
   group_by(base_name) %>%
   summarise(
+    # Cluster size & structure
     no_in_cluster   = n(),
     is_cluster      = no_in_cluster > 1,
+    
+    # Chemical preservation status (Valid vs. Relict)
+    valid_count     = sum(nametype == "Valid", na.rm = TRUE),
+    relict_count    = sum(nametype == "Relict", na.rm = TRUE),
+    
+    # Discovery circumstance (Witnessed Fell vs. Found later)
+    fell_count      = sum(fall == "Fell", na.rm = TRUE),
+    found_count     = sum(fall == "Found", na.rm = TRUE),
+    
+    # Time-based summary (min_year used for chronological slider ordering)
+    min_year        = suppressWarnings(min(clean_year, na.rm = TRUE)),
+    median_year     = median(clean_year, na.rm = TRUE),
+    max_year        = suppressWarnings(max(clean_year, na.rm = TRUE)),
+    
+    # Mass statistics (ignoring missing/0g entries for averages so NaN doesn't skew)
+    valid_mass_n    = sum(!is.na(`mass (g)`) & `mass (g)` > 0),
+    total_mass_g    = sum(`mass (g)`, na.rm = TRUE),
+    avg_mass_g      = mean(`mass (g)`[`mass (g)` > 0], na.rm = TRUE),
+    max_mass_g      = suppressWarnings(max(`mass (g)`, na.rm = TRUE)),
+    
+    # Spatial summary (WGS84 decimal degrees, ignoring (0,0) null placeholders)
     valid_coord_n   = sum(!is_null_coords),
     avg_lat         = mean(clean_lat, na.rm = TRUE),
     avg_long        = mean(clean_long, na.rm = TRUE),
-    min_year        = suppressWarnings(min(clean_year, na.rm = TRUE)),
-    max_year        = suppressWarnings(max(clean_year, na.rm = TRUE)),
-    total_mass_g    = sum(`mass (g)`, na.rm = TRUE),
-    avg_mass_g      = mean(`mass (g)`, na.rm = TRUE),
     
-    # Top 3 recclasses inside this cluster (e.g., "L6 (412), H5 (289), L5 (190)")
-    top_classes     = paste(
-      names(sort(table(recclass), decreasing = TRUE))[1:min(3, n_distinct(recclass))],
-      collapse = ", "
-    ),
-    .groups = "drop"
+    # Keep a sample of raw recclass strings for reference in the detail card
+    raw_class_sample = paste(head(unique(na.omit(recclass)), 3), collapse = ", "),
+    .groups          = "drop"
   ) %>%
   mutate(
+    # Clean Inf / NaN edge cases
+    min_year   = if_else(is.infinite(min_year), NA_real_, min_year),
+    max_year   = if_else(is.infinite(max_year), NA_real_, max_year),
+    avg_mass_g = if_else(is.nan(avg_mass_g), NA_real_, avg_mass_g),
+    max_mass_g = if_else(is.infinite(max_mass_g), NA_real_, max_mass_g),
+    avg_lat    = if_else(is.nan(avg_lat), NA_real_, avg_lat),
+    avg_long   = if_else(is.nan(avg_long), NA_real_, avg_long),
     
-    # Clean Inf/-Inf when all years in a group were NA
-    min_year = if_else(is.infinite(min_year), NA_real_, min_year),
-    max_year = if_else(is.infinite(max_year), NA_real_, max_year)
-  )
+    # Categorical filter flags for Shiny UI buttons
+    majority_status = case_when(
+      valid_count > relict_count ~ "Chemically Intact (Valid)",
+      relict_count > valid_count ~ "Weathered (Relict)",
+      TRUE                       ~ "Equal / Unknown"
+    ),
+    fall_category = case_when(
+      fell_count > 0 & found_count == 0 ~ "Fell Only",
+      found_count > 0 & fell_count == 0 ~ "Found Only",
+      fell_count > 0 & found_count > 0  ~ "Mixed (Fell & Found)",
+      TRUE                              ~ "Unknown"
+    ),
+    has_coords = valid_coord_n > 0
+  ) %>%
+  left_join(class_counts_by_cluster, by = "base_name") %>%
+  
+  # Order chronologically by earliest known year (min_year) for the slider index
+  arrange(min_year, base_name) %>%
+  mutate(chrono_rank = row_number())
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+# Saving cleaned master table for Shiny / plotting
+saveRDS(meteorite_master, "../../data/meteorite_master.rds")
 
