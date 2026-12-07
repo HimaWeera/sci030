@@ -63,7 +63,7 @@ class_counts_by_cluster <- meteorites_tagged %>%
     names_prefix = "n_"
   )
 
-# Ensuring all 6 composition columns exist even if a subset has 0 matches
+# Ensuring all 6 composition columns exist even if a subset has 0 matches (sanity check)
 
 expected_cols <- c("n_ord_chondrite", "n_carb_enstatite", "n_iron_stony", 
                    "n_achondrite", "n_other", "n_unknown")
