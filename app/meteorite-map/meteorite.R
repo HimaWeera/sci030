@@ -1,6 +1,6 @@
 library(tidyverse)
 
-# -------------------------- Handling Data -------------------------------------
+# ----------------------------- Handling Data ----------------------------------
 
 # Loading data and converting null location placeholders to NA
 
@@ -17,8 +17,8 @@ meteorites_raw <- read_csv("../../data/Meteorite_Landings.csv") %>%
 meteorites_tagged <- meteorites_raw %>%
   mutate(
     base_name = name %>%
-      str_remove_all("\\s*\\([^)]*\\)") %>%                                     # (...)
-      str_remove("\\s+[A-Za-z]?[0-9]{2,6}[A-Za-z]*$") %>%                       # X##### or ###, ####, #####, ######
+      str_remove_all("\\s*\\([^)]*\\)") %>%                # (...)
+      str_remove("\\s+[A-Za-z]?[0-9]{2,6}[A-Za-z]*$") %>%  # X##### or ###, ####, #####, ######
     str_trim(),
     
     # Flagging if the name actually had a trailing sequence code stripped
