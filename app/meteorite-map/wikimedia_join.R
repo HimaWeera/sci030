@@ -26,13 +26,10 @@ wikimedia_verified <- audit_df %>%
     image_url
   )
 
-cat("Verified meteorite photos ready to join:", nrow(wikimedia_verified), "\n")
-
 # Join into meteorite_master.rds
 meteorite_master_updated <- meteorite_master %>%
-  # Remove old image columns if re-running
   select(-any_of(c("has_image", "wiki_file_title", "thumb_url", "image_url"))) %>%
   left_join(wikimedia_verified, by = "base_name") %>%
   mutate(has_image = !is.na(thumb_url))
 
-saveRDS(meteorite_master_updated, "data/meteorite_master.rds")
+saveRDS(meteorite_master_updated, "../../data/meteorite_master.rds")
